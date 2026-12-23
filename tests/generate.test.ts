@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/config';
+import { LEVELS, OPS } from '../src/config';
 import { createGenerator, makeQuestion, randInt, seededRng } from '../src/engine/generate';
-import type { Op } from '../src/engine/types';
+import type { Question } from '../src/engine/types';
 
-const OPS: Op[] = ['add', 'sub', 'mul', 'div'];
+/** Checks a question's answer with integer arithmetic only. */
+function answerIsRight(q: Question): boolean {
+  switch (q.op) {
+    case 'add':
+      return q.answer === (q.a + q.b) * 100;
+    case 'sub':
+      return q.answer === (q.a - q.b) * 100;
+    case 'mul':
+      return q.answer === q.a * q.b * 100;
+    case 'div':
+      return q.answer * q.b === q.a * 100;
+    case 'pct':
+      return q.answer === q.a * q.b;
+    case 'sq':
+      return q.b === 2
+        ? q.answer === q.a * q.a * 100
+        : q.answer % 100 === 0 && (q.answer / 100) ** 2 === q.a;
+  }
+}
 
 describe('randInt', () => {
   it('stays inside the inclusive range and reaches both ends', () => {
@@ -25,49 +43,75 @@ describe('seededRng', () => {
 describe('makeQuestion', () => {
   for (const level of LEVELS) {
     for (const op of OPS) {
-      it(`level ${level.id} ${op}: correct, whole, non-negative`, () => {
+      it(`${level.name} ${op}: correct, whole operands, non-negative`, () => {
         const rng = seededRng(level.id * 10 + OPS.indexOf(op));
-        for (let i = 0; i < 300; i++) {
+        for (let i = 0; i < 500; i++) {
           const q = makeQuestion(op, level, rng);
-          expect(Number.isInteger(q.answer)).toBe(true);
-          expect(q.answer).toBeGreaterThanOrEqual(0);
-          const expected = { add: q.a + q.b, sub: q.a - q.b, mul: q.a * q.b, div: q.a / q.b }[op];
-          expect(q.answer).toBe(expected);
+          expect(answerIsRight(q), q.text).toBe(true);
+          expect(Number.isInteger(q.answer), q.text).toBe(true);
+          expect(q.answer, q.text).toBeGreaterThanOrEqual(0);
+          expect(Number.isInteger(q.a), q.text).toBe(true);
         }
       });
     }
   }
 
-  it('division uses divisors and quotients from the level', () => {
-    const level = LEVELS[2]!;
-    const rng = seededRng(7);
-    for (let i = 0; i < 200; i++) {
-      const q = makeQuestion('div', level, rng);
-      expect(q.b).toBeGreaterThanOrEqual(level.div.divisor[0]);
-      expect(q.b).toBeLessThanOrEqual(level.div.divisor[1]);
-      expect(q.answer).toBeGreaterThanOrEqual(level.div.quotient[0]);
-      expect(q.answer).toBeLessThanOrEqual(level.div.quotient[1]);
+  it('division gives whole answers below Hard', () => {
+    for (const level of LEVELS.filter((l) => !l.div.decimals)) {
+      const rng = seededRng(5);
+      for (let i = 0; i < 300; i++) expect(makeQuestion('div', level, rng).answer % 100).toBe(0);
     }
   });
 
-  it('formats the question text with the operator symbol', () => {
-    const q = makeQuestion('mul', LEVELS[0]!, () => 0);
-    expect(q.text).toMatch(/^\d+ × \d+$/);
+  it('Hard division includes .25, .5 and .75 answers', () => {
+    const rng = seededRng(6);
+    const fracs = new Set<number>();
+    for (let i = 0; i < 1000; i++) fracs.add(makeQuestion('div', LEVELS[2]!, rng).answer % 100);
+    expect([...fracs].sort((x, y) => x - y)).toEqual([0, 25, 50, 75]);
+  });
+
+  it('Hard multiplication includes × 25, 99 and 101', () => {
+    const rng = seededRng(7);
+    const factors = new Set<number>();
+    for (let i = 0; i < 1000; i++) {
+      const q = makeQuestion('mul', LEVELS[2]!, rng);
+      factors.add(q.a).add(q.b);
+    }
+    for (const f of [25, 99, 101]) expect(factors).toContain(f);
+  });
+
+  it('percentages use the level values and steps', () => {
+    const level = LEVELS[1]!;
+    const rng = seededRng(8);
+    for (let i = 0; i < 300; i++) {
+      const q = makeQuestion('pct', level, rng);
+      expect(level.pct.percents).toContain(q.a);
+      expect(q.b % level.pct.step).toBe(0);
+      expect(q.b).toBeGreaterThanOrEqual(level.pct.of[0]);
+      expect(q.b).toBeLessThanOrEqual(level.pct.of[1]);
+    }
+  });
+
+  it('squares and roots both appear, written as x² and √n', () => {
+    const rng = seededRng(9);
+    const texts = Array.from({ length: 100 }, () => makeQuestion('sq', LEVELS[0]!, rng).text);
+    expect(texts.some((t) => /^\d+²$/.test(t))).toBe(true);
+    expect(texts.some((t) => /^√\d+$/.test(t))).toBe(true);
   });
 });
 
 describe('createGenerator', () => {
   it('numbers questions from 1 and only uses chosen operations', () => {
-    const next = createGenerator({ ops: ['mul', 'div'], level: 2, durationSec: 60 }, seededRng(3));
+    const next = createGenerator({ ops: ['pct', 'sq'], level: 2, timeSec: 60, questions: null }, seededRng(3));
     for (let i = 1; i <= 50; i++) {
       const q = next();
       expect(q.id).toBe(i);
-      expect(['mul', 'div']).toContain(q.op);
+      expect(['pct', 'sq']).toContain(q.op);
     }
   });
 
   it('never repeats the previous question', () => {
-    const next = createGenerator({ ops: ['add'], level: 1, durationSec: 60 }, seededRng(9));
+    const next = createGenerator({ ops: ['add'], level: 1, timeSec: 60, questions: null }, seededRng(9));
     let prev = next();
     for (let i = 0; i < 500; i++) {
       const q = next();
@@ -77,6 +121,6 @@ describe('createGenerator', () => {
   });
 
   it('rejects empty operations', () => {
-    expect(() => createGenerator({ ops: [], level: 1, durationSec: 60 })).toThrow();
+    expect(() => createGenerator({ ops: [], level: 1, timeSec: 60, questions: null })).toThrow();
   });
 });
