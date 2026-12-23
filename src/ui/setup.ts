@@ -1,6 +1,20 @@
 // Setup screen: choose operations, level and limits, or pick a preset.
 import { LEVELS, OP_NAME, OP_SYMBOL, OPS, PRESETS, QUESTION_OPTIONS, TIME_OPTIONS } from '../config';
 import type { Op, Settings } from '../engine/types';
+import type { HistoryEntry } from '../storage';
+
+function renderRecent(history: readonly HistoryEntry[]): string {
+  if (history.length === 0) return '';
+  const rows = history
+    .slice(-5)
+    .reverse()
+    .map((h) => {
+      const date = new Date(h.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      return `<li><span>${date}</span><span>${describeSettings(h.settings)}</span><span><b>${h.correct}</b> / ${h.total}</span></li>`;
+    })
+    .join('');
+  return `<div class="group recent"><h2>Recent</h2><ul>${rows}</ul></div>`;
+}
 
 export function formatTime(sec: number | null): string {
   if (sec === null) return 'No limit';
@@ -29,9 +43,8 @@ const readOption = (v: string) => (v === 'none' ? null : Number(v));
 export function renderSetup(
   root: HTMLElement,
   initial: Settings,
+  history: readonly HistoryEntry[],
   onStart: (settings: Settings) => void,
-  /** Extra HTML shown under the Start button (e.g. recent results). */
-  footer = '',
 ): void {
   let settings: Settings = { ...initial, ops: [...initial.ops] };
 
@@ -104,7 +117,7 @@ export function renderSetup(
       <button type="button" class="primary start">Start</button>
       <p class="error" role="alert"></p>
 
-      ${footer}
+      ${renderRecent(history)}
     </section>
   `;
 

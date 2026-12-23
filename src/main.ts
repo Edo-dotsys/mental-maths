@@ -1,13 +1,12 @@
 // Starts the app and switches between the three screens.
 import './style.css';
-import { DEFAULT_SETTINGS } from './config';
 import type { Result, Settings } from './engine/types';
+import { addHistory, bestFor, load, saveSettings } from './storage';
 import { renderResults } from './ui/results';
 import { renderSetup } from './ui/setup';
 import { renderTest } from './ui/test';
 
 let root = document.querySelector<HTMLElement>('#app')!;
-let settings: Settings = DEFAULT_SETTINGS;
 
 /** Swaps #app for an empty copy, so listeners from the last screen are dropped. */
 function clearRoot(): HTMLElement {
@@ -18,22 +17,27 @@ function clearRoot(): HTMLElement {
 }
 
 function showSetup(): void {
-  renderSetup(clearRoot(), settings, (chosen) => {
-    settings = chosen;
+  const { settings, history } = load();
+  renderSetup(clearRoot(), settings, history, (chosen) => {
+    saveSettings(chosen);
     showTest(chosen);
   });
 }
 
-function showTest(chosen: Settings): void {
-  renderTest(clearRoot(), chosen, (result) => showResults(chosen, result));
+function showTest(settings: Settings): void {
+  renderTest(clearRoot(), settings, (result) => {
+    const previousBest = bestFor(settings, load().history);
+    if (result.total > 0) addHistory(settings, result);
+    showResults(settings, result, previousBest);
+  });
 }
 
-function showResults(chosen: Settings, result: Result): void {
+function showResults(settings: Settings, result: Result, previousBest: number | null): void {
   renderResults(
     clearRoot(),
     result,
-    { previousBest: null },
-    { retry: () => showTest(chosen), change: showSetup },
+    { previousBest },
+    { retry: () => showTest(settings), change: showSetup },
   );
 }
 
