@@ -1,7 +1,8 @@
 // Results screen: score, speed, breakdown by operation, and every miss.
 import { OP_NAME, OP_SYMBOL, OPS } from '../config';
 import { formatNumber } from '../engine/score';
-import type { Question, Result } from '../engine/types';
+import { tipFor } from '../engine/tips';
+import type { Result } from '../engine/types';
 
 export interface ResultsActions {
   retry: () => void;
@@ -11,8 +12,6 @@ export interface ResultsActions {
 export interface ResultsOptions {
   /** Best correct count for the same settings before this run, if any. */
   previousBest: number | null;
-  /** A shortcut for a missed question. */
-  tip?: (q: Question) => string;
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -28,7 +27,7 @@ export function renderResults(
   options: ResultsOptions,
   actions: ResultsActions,
 ): void {
-  const { previousBest, tip } = options;
+  const { previousBest } = options;
   const isBest = previousBest !== null && result.correct > previousBest;
   const bestLine =
     previousBest === null
@@ -51,7 +50,7 @@ export function renderResults(
       return `
         <li>
           <div class="miss-q"><b>${q.text} = ${formatNumber(q.answer)}</b><span>${said}</span></div>
-          ${tip ? `<p class="tip">${tip(q)}</p>` : ''}
+          <p class="tip">${tipFor(q)}</p>
         </li>`;
     })
     .join('');
