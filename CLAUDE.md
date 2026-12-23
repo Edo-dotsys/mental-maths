@@ -1,40 +1,39 @@
 # CLAUDE.md
 
-Static mental-arithmetic trainer. Vite + TypeScript, no framework, no runtime
-dependencies. Deployed to GitHub Pages by `.github/workflows/deploy.yml`.
+A static mental maths test: six operations, three levels, time and question
+limits, and a worked tip for every miss. TypeScript + Vite, no framework, no
+runtime dependencies, no server. Deployed to GitHub Pages. The design reference
+is `docs/DESIGN.md`.
 
 ## Commands
 
-- `npm run dev`: dev server
-- `npm test`: Vitest, run once
-- `npm run build`: `tsc --noEmit` then `vite build` to `dist/`
+- `npm run dev`: dev server at http://localhost:5173/mental-maths/
+- `npm test`: run the tests once
+- `npm run build`: type-check, then build to `dist/`
 
-Before you finish any change, run `npm test` and `npm run build` and make sure both pass.
+Run `npm test` and `npm run build` before finishing any change.
 
-## Architecture rules
+## Structure
 
-- `src/engine/` is pure logic. It must never touch `document`, `window`,
-  `localStorage` or real timers. Randomness (`Rng`) and time (`Now`) are passed in,
-  so tests can control them. It may import types and data from `src/config.ts`.
-- `src/ui/` renders the screens and calls the engine. It holds no maths.
-- `src/main.ts` only switches screens: setup → test → results.
-- `src/config.ts` is plain data (levels, presets, time options). To add a level or
-  preset, edit it here. `tests/generate.test.ts` checks every level automatically.
-- `src/storage.ts` keeps one versioned key in `localStorage`. If you change the
-  stored shape, bump `VERSION` and handle the old shape in `migrate()`. Never throw
-  on bad stored data; fall back to defaults.
+- `src/main.ts`: starts the app, switches screens (setup → test → results)
+- `src/config.ts`: presets, levels, time and question options (plain data)
+- `src/storage.ts`: settings and history in localStorage, versioned
+- `src/engine/`: types, generate, score, session, tips (pure logic)
+- `src/ui/`: setup, test, results screens
+- `tests/`: one test file per engine file, plus storage
 
-## Tests
+## Rules
 
-- One test file in `tests/` per engine file (`types.ts` has no logic, so no test).
-- Use `seededRng(n)` and a fake clock; never rely on `Math.random` or `Date.now`
-  in tests.
-- `tests/tips.test.ts` checks that every generated question's tip ends with
-  `→ <answer>`. Keep that format when adding tips.
-
-## Conventions
-
-- Strict TypeScript (`noUncheckedIndexedAccess` is on).
-- Use the symbols `−` (U+2212), `×`, `÷` in displayed maths, not `-`, `*`, `/`.
-- `vite.config.ts` uses `base: './'`. Keep asset paths relative so Pages works
-  under any repo name.
+- `engine/` never imports from `ui/` or `storage.ts` and never touches the DOM.
+  It may import `config.ts`.
+- Pass randomness (`Rng`) and time (`Now`) into the engine. In tests, use
+  `seededRng(n)` and a fake clock.
+- Answers are whole hundredths (2.5 → 250). Never compare answers as floats.
+  `2.5` and `2,5` are both accepted.
+- Stored data carries a version. To change its shape, bump `VERSION` in
+  `storage.ts` and add a step to `migrate()`. Bad data falls back to defaults.
+- Every tip is `<label>: <question> = <step> = … = <answer>`; the label has no
+  ": ". The tips test checks the value of every step.
+- Keyboard and phone: keep focus outlines, 44 px touch targets,
+  `inputmode="decimal"`.
+- `vite.config.ts` base is `/mental-maths/`; change it if the repo is renamed.
