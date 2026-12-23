@@ -1,7 +1,7 @@
 // Starts the app and switches between the three screens.
 import './style.css';
 import type { Result, Settings } from './engine/types';
-import { addHistory, load, sameSettings, saveSettings } from './storage';
+import { addHistory, bestFor, load, saveSettings } from './storage';
 import { renderResults } from './ui/results';
 import { renderSetup } from './ui/setup';
 import { renderTest } from './ui/test';
@@ -26,18 +26,19 @@ function showSetup(): void {
 
 function showTest(settings: Settings): void {
   renderTest(clearRoot(), settings, (result) => {
-    const previous = load().history.filter((h) => sameSettings(h.settings, settings));
-    const previousBest = previous.length ? Math.max(...previous.map((h) => h.correct)) : null;
-    addHistory(settings, result);
+    const previousBest = bestFor(settings, load().history);
+    if (result.total > 0) addHistory(settings, result);
     showResults(settings, result, previousBest);
   });
 }
 
 function showResults(settings: Settings, result: Result, previousBest: number | null): void {
-  renderResults(clearRoot(), result, previousBest, {
-    retry: () => showTest(settings),
-    change: showSetup,
-  });
+  renderResults(
+    clearRoot(),
+    result,
+    { previousBest },
+    { retry: () => showTest(settings), change: showSetup },
+  );
 }
 
 showSetup();

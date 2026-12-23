@@ -1,10 +1,18 @@
 # Mental Maths
 
-A static web app for timed mental arithmetic practice. Pick operations, a level and a
-time limit, answer as many questions as you can, then see your score, speed and a
-worked shortcut for every question you missed.
+A timed mental arithmetic test that runs in the browser. Choose operations, a
+level and a limit, answer as many questions as you can, then see your score,
+speed and a worked shortcut for every question you missed.
 
-Runs entirely in the browser. Settings and history are kept in `localStorage`.
+- Six operations: addition, subtraction, multiplication, division,
+  percentages, squares and roots
+- Three levels, four presets, time and question limits
+- Answers like `2.5` or `2,5`
+- Works with a keyboard and on a phone
+- Settings and history stay in your browser (localStorage); nothing is sent
+  anywhere
+
+The full design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Run locally
 
@@ -12,45 +20,50 @@ Requires Node 22.12 or later.
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/mental-maths/
 ```
 
-| Command             | What it does                          |
-| ------------------- | ------------------------------------- |
-| `npm run dev`       | Dev server with hot reload            |
-| `npm test`          | Run the unit tests once               |
-| `npm run test:watch`| Re-run tests on change                |
-| `npm run typecheck` | Type-check without building           |
-| `npm run build`     | Type-check and build to `dist/`       |
-| `npm run preview`   | Serve the built `dist/` locally       |
+| Command              | What it does                     |
+| -------------------- | -------------------------------- |
+| `npm run dev`        | Dev server with live reload      |
+| `npm test`           | Run the tests once               |
+| `npm run test:watch` | Re-run tests on every change     |
+| `npm run typecheck`  | Type-check only                  |
+| `npm run build`      | Type-check and build to `dist/`  |
+| `npm run preview`    | Serve the built `dist/` locally  |
 
 ## Project layout
 
 ```
 src/
   main.ts          starts the app, switches screens
-  config.ts        presets, levels, time options
-  storage.ts       saves settings and history (versioned)
-  engine/          pure maths, never touches the page
-    types.ts         Question, Answer, Settings, Result
+  config.ts        presets, levels, time and question options
+  storage.ts       settings and history in localStorage (versioned)
+  style.css
+  engine/          pure logic, never touches the page
+    types.ts         shared types
     generate.ts      creates questions
-    score.ts         marks answers, calculates results
-    session.ts       runs one test: timer, current question, log
-    tips.ts          shortcut for each missed question
+    score.ts         reads and marks answers, calculates results
+    session.ts       runs one test: limits, current question, log
+    tips.ts          shortcut for a missed question
   ui/
     setup.ts         choose settings
     test.ts          question, input, countdown
     results.ts       score, speed, misses, tips
-tests/             one test file per engine file
+tests/             one file per engine file, plus storage
+docs/DESIGN.md     the design reference
 ```
 
-## Deploy
+## Deployment
 
-Every push to `main` runs `.github/workflows/deploy.yml`: install, test, build, and
-publish `dist/` to GitHub Pages. Pull requests are tested and built but not published.
+`.github/workflows/deploy.yml` runs on GitHub's machines:
 
-One-time setup on GitHub: **Settings → Pages → Build and deployment → Source:
-GitHub Actions**.
+- **Push to `main`:** `npm ci`, tests, build, then publish `dist/` to GitHub
+  Pages. A failing test or build stops it, and the live site stays as it was.
+- **Pull request:** tests and build only, nothing is published.
 
-The site is then live at `https://<user>.github.io/<repo>/`. The build uses relative
-asset paths, so it works under any repo name.
+The site is served at `https://<user>.github.io/mental-maths/`. The Vite `base`
+path is `/mental-maths/`, so a renamed repo needs that setting changed too.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub
+Actions**.

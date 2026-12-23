@@ -3,41 +3,40 @@ name: Test, build and deploy
 on:
   push:
     branches: [main]
-  pull_request:
-  workflow_dispatch:
+  pull_request: # tested and built, never deployed
+  workflow_dispatch: # manual re-run from the Actions tab
 
 permissions:
   contents: read
 
-# One deploy at a time; a newer push replaces a queued one.
+# One deploy at a time; a newer push waits for the current one.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
-      - run: npm test
-      - run: npm run build # also type-checks
+      - run: npm test # a failing test stops the run here: no deploy
+      - run: npm run build # type-check, then build to dist/
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
-    # Pull requests are tested and built, but only main is published.
-    if: github.event_name != 'pull_request'
-    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build # runs only if every build step passed
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -47,4 +46,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
