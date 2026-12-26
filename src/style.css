@@ -302,6 +302,14 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.submit {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  min-height: 44px;
+  margin: 0.75rem auto 0;
+}
+
 .hint {
   color: var(--muted);
   font-size: 0.85rem;
