@@ -31,6 +31,7 @@ export function renderTest(
         <input id="answer" name="answer" type="text" inputmode="decimal"
                enterkeyhint="next" autocomplete="off" autocorrect="off"
                autocapitalize="off" spellcheck="false" />
+        <button type = "submit" class = "primary submit">Submit</button>
         <p class="hint">Enter to submit · empty to skip · 2.5 or 2,5</p>
       </form>
       <p class="tally"><b class="score">0</b> correct</p>
@@ -86,6 +87,7 @@ export function renderTest(
     void form.offsetWidth; // restart the flash animation
     form.classList.add(answer.correct ? 'right' : 'wrong');
     input.value = '';
+    input.focus();
     if (session.isOver()) return end();
     showQuestion();
     tick();
